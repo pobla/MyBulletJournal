@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.pobla.cuaderno.cloud.CloudSync
 
 class SettingsViewModel(
     private val repository: JournalRepository,
@@ -26,6 +27,7 @@ class SettingsViewModel(
     private val settings: AppSettings,
     val updates: UpdateManager,
     private val scheduler: ReminderScheduler,
+    private val cloud: CloudSync,
 ) : ViewModel() {
 
     val reminders: StateFlow<Map<ReminderKind, ReminderSetting>> = settings.reminders
@@ -50,6 +52,22 @@ class SettingsViewModel(
     val updateState: StateFlow<UpdateState> = updates.state
 
     fun setDynamicColor(enabled: Boolean) = settings.setDynamicColor(enabled)
+
+    val showWeather: StateFlow<Boolean> = settings.showWeather
+    val showMood: StateFlow<Boolean> = settings.showMood
+
+    fun setShowWeather(show: Boolean) {
+        settings.setTrackerPrefs(show, settings.showMood.value)
+        syncSoon()
+    }
+
+    fun setShowMood(show: Boolean) {
+        settings.setTrackerPrefs(settings.showWeather.value, show)
+        syncSoon()
+    }
+
+    /** El ajuste se comparte con la web: copiarlo a la nube pronto. */
+    private fun syncSoon() = cloud.requestSync()
     fun checkForUpdates() = updates.check()
     fun downloadUpdate() = updates.download()
 
@@ -86,6 +104,7 @@ class SettingsViewModel(
                     settings = app.container.settings,
                     updates = app.container.updates,
                     scheduler = app.container.reminders,
+                    cloud = app.container.cloud,
                 )
             }
         }

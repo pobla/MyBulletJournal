@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pobla.cuaderno.model.Mood
 import com.pobla.cuaderno.model.Weather
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pobla.cuaderno.CuadernoApp
 
 /** Color oscuro para dibujar la cara sobre el color del ánimo (se lee en claro y oscuro). */
 private val MoodInk = Color(0xFF1E1B16)
@@ -123,4 +126,25 @@ fun MoodDot(mood: Mood, size: Dp = 20.dp) {
             modifier = Modifier.size(size * 0.8f).padding(0.dp),
         )
     }
+}
+
+/** Qué trackers se muestran (Ajustes → Tiempo y ánimo; compartido con la web). */
+data class TrackerPrefs(val weather: Boolean, val mood: Boolean) {
+    val any: Boolean get() = weather || mood
+}
+
+@Composable
+fun rememberTrackerPrefs(): TrackerPrefs {
+    val settings = (LocalContext.current.applicationContext as CuadernoApp).container.settings
+    val weather by settings.showWeather.collectAsStateWithLifecycle()
+    val mood by settings.showMood.collectAsStateWithLifecycle()
+    return TrackerPrefs(weather, mood)
+}
+
+/** Título de la sección según lo que se muestre: "Tiempo y ánimo", "Tiempo" o "Ánimo". */
+@Composable
+fun trackersTitle(prefs: TrackerPrefs): String = when {
+    prefs.weather && prefs.mood -> stringResource(com.pobla.cuaderno.R.string.section_trackers)
+    prefs.weather -> stringResource(com.pobla.cuaderno.R.string.weather)
+    else -> stringResource(com.pobla.cuaderno.R.string.mood)
 }

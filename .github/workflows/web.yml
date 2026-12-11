@@ -37,7 +37,10 @@ jobs:
           npm install --no-audit --no-fund
           npm test
 
+      # Despliegue a producción (web y reglas) solo desde main, al fusionar una PR.
+      # En otras ramas solo se ejecutan los tests.
       - name: Comprobar secreto
+        if: github.ref == 'refs/heads/main'
         id: secret
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -51,7 +54,7 @@ jobs:
           fi
 
       - name: Desplegar web y reglas
-        if: steps.secret.outputs.ok == 'true'
+        if: github.ref == 'refs/heads/main' && steps.secret.outputs.ok == 'true'
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: |

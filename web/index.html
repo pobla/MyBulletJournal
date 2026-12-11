@@ -29,6 +29,7 @@
         <button class="tab" data-view="month" data-i18n="tabMonth"></button>
         <button class="tab" data-view="pending"><span data-i18n="tabPending"></span><span id="pending-badge" class="badge" hidden></span></button>
       </nav>
+      <button id="prefs-open" class="icon-btn" type="button" aria-label="Ajustes" title="">⚙</button>
       <button id="signout" class="btn text" data-i18n="signOut"></button>
     </header>
     <div class="shell">
@@ -57,6 +58,17 @@
       <button class="icon-btn send" type="submit" style="width:36px;height:36px;background:var(--primary);color:var(--on-primary)">＋</button>
     </form>
     <p class="empty small" data-i18n="habitsHint"></p>
+  </dialog>
+
+  <!-- Ajustes de la web (compartidos con la app) -->
+  <dialog id="prefs-dialog" class="sheet">
+    <div class="sheet-head">
+      <h3 data-i18n="settings"></h3>
+      <button class="btn text" id="prefs-close" type="button" data-i18n="done"></button>
+    </div>
+    <label class="switch-row"><span data-i18n="showWeather"></span><input type="checkbox" id="pref-weather" role="switch"></label>
+    <label class="switch-row"><span data-i18n="showMood"></span><input type="checkbox" id="pref-mood" role="switch"></label>
+    <p class="empty small" data-i18n="prefsHint"></p>
   </dialog>
 
   <div id="loading" class="loading"><span class="dot"></span></div>

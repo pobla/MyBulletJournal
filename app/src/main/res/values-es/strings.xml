@@ -253,4 +253,7 @@
     <string name="mood_ok">Normal</string>
     <string name="mood_meh">Regular</string>
     <string name="mood_bad">Mal</string>
+    <string name="show_weather">Mostrar el tiempo</string>
+    <string name="show_mood">Mostrar el ánimo</string>
+    <string name="trackers_prefs_desc">Oculta lo que no uses. No se borra nada y el ajuste se comparte con la web.</string>
 </resources>

@@ -237,7 +237,16 @@ class CloudSync(
                     batch.commit().await()
                 }
                 root.set(
-                    mapOf("lastSyncAt" to startedAt, "appVersion" to BuildConfig.VERSION_NAME),
+                    mapOf(
+                        "lastSyncAt" to startedAt,
+                        "appVersion" to BuildConfig.VERSION_NAME,
+                        // Ajustes compartidos con la web (gana el más reciente)
+                        "prefs" to mapOf(
+                            "showWeather" to settings.showWeather.value,
+                            "showMood" to settings.showMood.value,
+                            "updatedAt" to settings.trackerPrefsUpdatedAt,
+                        ),
+                    ),
                     SetOptions.merge(),
                 ).await()
             }
@@ -266,6 +275,19 @@ class CloudSync(
         val entries = fetch("entries")
         val checks = fetch("habitChecks")
         val monthEntries = fetch("monthEntries")
+
+        // Ajustes compartidos con la web: aplicar si los de la nube son más recientes.
+        val rootDoc = withTimeout(TIMEOUT_MS) { root.get().await() }
+        @Suppress("UNCHECKED_CAST")
+        val remotePrefs = rootDoc.get("prefs") as? Map<String, Any?>
+        val remotePrefsAt = (remotePrefs?.get("updatedAt") as? Number)?.toLong() ?: 0L
+        if (remotePrefs != null && remotePrefsAt > settings.trackerPrefsUpdatedAt) {
+            settings.setTrackerPrefs(
+                showWeather = remotePrefs["showWeather"] as? Boolean ?: true,
+                showMood = remotePrefs["showMood"] as? Boolean ?: true,
+                updatedAt = remotePrefsAt,
+            )
+        }
         val dao = db.journalDao()
 
         db.withTransaction {

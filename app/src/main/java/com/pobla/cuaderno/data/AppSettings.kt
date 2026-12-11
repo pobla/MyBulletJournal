@@ -87,6 +87,25 @@ class AppSettings(context: Context) {
         get() = prefs.getLong("last_seen_commit_time", 0L)
         set(value) = prefs.edit().putLong("last_seen_commit_time", value).apply()
 
+    // Mostrar u ocultar el tiempo y el ánimo (se sincroniza con la web vía Firebase)
+    private val _showWeather = MutableStateFlow(prefs.getBoolean("show_weather", true))
+    private val _showMood = MutableStateFlow(prefs.getBoolean("show_mood", true))
+    val showWeather: StateFlow<Boolean> = _showWeather.asStateFlow()
+    val showMood: StateFlow<Boolean> = _showMood.asStateFlow()
+
+    /** Cuándo se cambió este ajuste por última vez (para que gane el cambio más reciente al sincronizar). */
+    val trackerPrefsUpdatedAt: Long get() = prefs.getLong("tracker_prefs_updated_at", 0L)
+
+    fun setTrackerPrefs(showWeather: Boolean, showMood: Boolean, updatedAt: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putBoolean("show_weather", showWeather)
+            .putBoolean("show_mood", showMood)
+            .putLong("tracker_prefs_updated_at", updatedAt)
+            .apply()
+        _showWeather.value = showWeather
+        _showMood.value = showMood
+    }
+
     // Copia en la nube
     /** Marca de tiempo hasta la que ya se subió todo (-1 = nada todavía). */
     var syncWatermark: Long

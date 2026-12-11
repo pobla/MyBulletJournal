@@ -125,6 +125,8 @@ import com.pobla.cuaderno.model.Mood
 import com.pobla.cuaderno.model.Weather
 import com.pobla.cuaderno.ui.components.WeatherPicker
 import com.pobla.cuaderno.ui.components.MoodPicker
+import com.pobla.cuaderno.ui.components.rememberTrackerPrefs
+import com.pobla.cuaderno.ui.components.trackersTitle
 
 @Composable
 fun DayRoute(
@@ -379,6 +381,7 @@ private fun DayContent(
     onEdit: (EntryUi) -> Unit,
     onSetTranscribed: (Boolean) -> Unit,
 ) {
+    val trackerPrefs = rememberTrackerPrefs()
     LazyColumn(
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -396,19 +399,24 @@ private fun DayContent(
         item(key = "habits_title") { SectionTitle(stringResource(R.string.section_habits)) }
         item(key = "habits") { HabitsRow(habits = state.habits, onToggle = onToggleHabit) }
 
-        item(key = "trackers_title") {
-            // "Tiempo y ánimo · Lluvia · Bien"
-            val parts = listOfNotNull(
-                state.weather?.let { stringResource(it.labelRes) },
-                state.mood?.let { stringResource(it.labelRes) },
-            )
-            SectionTitle(
-                (listOf(stringResource(R.string.section_trackers)) + parts).joinToString(" · "),
-            )
+        // Tiempo y ánimo (se pueden ocultar en Ajustes)
+        if (trackerPrefs.any) {
+            item(key = "trackers_title") {
+                // "Tiempo y ánimo · Lluvia · Bien"
+                val parts = listOfNotNull(
+                    state.weather?.takeIf { trackerPrefs.weather }?.let { stringResource(it.labelRes) },
+                    state.mood?.takeIf { trackerPrefs.mood }?.let { stringResource(it.labelRes) },
+                )
+                SectionTitle((listOf(trackersTitle(trackerPrefs)) + parts).joinToString(" · "))
+            }
         }
-        item(key = "weather") { WeatherPicker(state.weather, state.trackersChanged, onWeather) }
-        item(key = "mood") {
-            Box(Modifier.padding(top = 6.dp)) { MoodPicker(state.mood, state.trackersChanged, onMood) }
+        if (trackerPrefs.weather) {
+            item(key = "weather") { WeatherPicker(state.weather, state.trackersChanged, onWeather) }
+        }
+        if (trackerPrefs.mood) {
+            item(key = "mood") {
+                Box(Modifier.padding(top = 6.dp)) { MoodPicker(state.mood, state.trackersChanged, onMood) }
+            }
         }
 
         item(key = "summary_title") { SectionTitle(stringResource(R.string.section_summary)) }
