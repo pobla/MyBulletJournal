@@ -73,11 +73,12 @@ jobs:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        # Solo la variante release: compilar debug y release a la vez hace que las dos
-        # tareas de KSP escriban el esquema de Room (app/schemas) en paralelo y se rompa.
+        # Tests (variante debug) y APK release en dos pasadas: si van juntos, las tareas de KSP
+        # de las dos variantes escriben el esquema de Room (app/schemas) en paralelo y se rompe.
         run: |
           chmod +x gradlew
-          ./gradlew testReleaseUnitTest assembleRelease \
+          ./gradlew testDebugUnitTest --stacktrace
+          ./gradlew assembleRelease \
             -PversionCode=${{ github.run_number }} \
             -PcommitTime=$(git log -1 --format=%ct) \
             --stacktrace
