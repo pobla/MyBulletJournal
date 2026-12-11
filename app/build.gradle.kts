@@ -9,6 +9,11 @@ val ciVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNul
 // Fecha (epoch s) del commit compilado: sirve para filtrar las notas de versión.
 val ciCommitTime = (project.findProperty("commitTime") as String?)?.toLongOrNull() ?: 0L
 
+// Clave de release privada: la CI la saca de los secretos de GitHub y la pasa por variables de
+// entorno. Sin ellas (en local o si faltan los secretos) el build release usa la clave debug.
+val releaseKeystore = System.getenv("RELEASE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }?.let { file(it) }
+val hasReleaseKey = releaseKeystore?.exists() == true
+
 android {
     namespace = "com.pobla.cuaderno"
     // Compose 1.13 exige la API menor 37.1.
@@ -36,6 +41,14 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -44,6 +57,7 @@ android {
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 

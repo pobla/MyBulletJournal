@@ -1,4 +1,4 @@
-name: APK debug
+name: APK
 
 on:
   push:
@@ -54,10 +54,28 @@ jobs:
           PY
           head -5 app/src/main/assets/changelog.tsv
 
-      - name: Tests unitarios y APK debug
+      # Clave de release privada (secretos del repo). Si no están, el APK sale firmado con la
+      # clave debug del repo: vale para probar en ramas, pero no se publica (ver más abajo).
+      - name: Preparar clave de firma
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "Firmando con la clave de release"
+          else
+            echo "::warning::Sin secreto RELEASE_KEYSTORE_BASE64: el APK se firma con la clave debug"
+          fi
+
+      - name: Tests unitarios y APK release
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug \
+          ./gradlew testDebugUnitTest assembleRelease \
             -PversionCode=${{ github.run_number }} \
             -PcommitTime=$(git log -1 --format=%ct) \
             --stacktrace
@@ -65,13 +83,16 @@ jobs:
       - name: Renombrar APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk "out/cuaderno-de-bolsillo-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "out/cuaderno-de-bolsillo-${{ github.run_number }}.apk"
           cp app/src/main/assets/changelog.tsv out/changelog.tsv
+          # Huella de la firma (para comprobarla y para registrarla en Firebase)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs out/*.apk | grep -E "SHA-1|SHA-256" || true
 
       - name: Subir artefacto
         uses: actions/upload-artifact@v5
         with:
-          name: cuaderno-de-bolsillo-debug-${{ github.run_number }}
+          name: cuaderno-de-bolsillo-${{ github.run_number }}
           path: out/*
           retention-days: 30
 
@@ -82,10 +103,16 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          HAS_RELEASE_KEY: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
         run: |
+          # Nunca publicar un APK con otra firma: el actualizador de la app no podría instalarlo.
+          if [ "$HAS_RELEASE_KEY" != "true" ]; then
+            echo "::error::Faltan los secretos de la clave de release; no se publica"
+            exit 1
+          fi
           gh release delete debug-latest --yes --cleanup-tag || true
           gh release create debug-latest out/*.apk out/changelog.tsv \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Cuaderno de bolsillo · debug #${{ github.run_number }}" \
-            --notes "APK debug de la rama \`${{ github.ref_name }}\`, commit ${GITHUB_SHA::7}. Descarga el .apk de abajo e instálalo."
+            --title "Cuaderno de bolsillo · #${{ github.run_number }}" \
+            --notes "APK de la rama \`${{ github.ref_name }}\`, commit ${GITHUB_SHA::7}. Descarga el .apk de abajo e instálalo."
