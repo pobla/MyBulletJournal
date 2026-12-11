@@ -57,31 +57,38 @@ export function mockModules(data) {
       export async function signInWithRedirect() {}
       export async function signOut() {}`,
     "firebase-firestore.js": `
+      // Firestore en memoria: documentos por ruta completa y escuchas de colecciones y documentos.
       const DATA = ${JSON.stringify(data)};
+      const ROOT = "users/u";
       const docId = (name, v, i) => name === "habitChecks" ? v.epochDay + "_" + v.habitId
         : name === "days" ? String(v.epochDay) : String(v.id ?? i);
-      const STORE = {}, LISTENERS = {};
-      for (const [name, rows] of Object.entries(DATA)) {
-        STORE[name] = new Map(rows.map((v, i) => [docId(name, v, i), v]));
+      const DOCS = new Map([[ROOT, { lastSyncAt: Date.now() - 120000 }]]);
+      for (const [name, rows] of Object.entries(DATA)) rows.forEach((v, i) => DOCS.set(ROOT + "/" + name + "/" + docId(name, v, i), v));
+      const COLL_LISTENERS = {}, DOC_LISTENERS = {};
+      const parentOf = (path) => path.split("/").slice(0, -1).join("/");
+      function emitCollection(coll) {
+        const rows = [...DOCS].filter(([p]) => parentOf(p) === coll);
+        (COLL_LISTENERS[coll] || []).forEach((cb) => cb({ forEach: (f) => rows.forEach(([p, v]) => f({ id: p.split("/").pop(), data: () => v })) }));
       }
-      function emit(name) {
-        (LISTENERS[name] || []).forEach((cb) => cb({ forEach: (f) => STORE[name].forEach((v, id) => f({ id, data: () => v })) }));
+      function emitDoc(path) {
+        (DOC_LISTENERS[path] || []).forEach((cb) => cb({ data: () => DOCS.get(path) }));
       }
       export function getFirestore() { return {}; }
       export function collection(db, ...path) { return path.join("/"); }
       export function doc(db, ...path) { return path.join("/"); }
       export function onSnapshot(ref, cb) {
-        const parts = ref.split("/"); const name = parts.pop();
-        if (parts.length < 2) { setTimeout(() => cb({ data: () => ({ lastSyncAt: Date.now() - 120000 }) }), 20); return () => {}; }
-        (LISTENERS[name] ||= []).push(cb); setTimeout(() => emit(name), 20); return () => {};
+        const isDoc = ref.split("/").length % 2 === 0;
+        const bucket = isDoc ? DOC_LISTENERS : COLL_LISTENERS;
+        (bucket[ref] ||= []).push(cb);
+        setTimeout(() => isDoc ? emitDoc(ref) : emitCollection(ref), 20);
+        return () => {};
       }
       export async function setDoc(ref, data, opts) {
-        const p = ref.split("/"); const id = p.pop(); const name = p.pop();
-        STORE[name] ||= new Map();
-        const prev = STORE[name].get(id) || {};
-        STORE[name].set(id, opts && opts.merge ? { ...prev, ...data } : data);
+        const prev = DOCS.get(ref) || {};
+        DOCS.set(ref, opts && opts.merge ? { ...prev, ...data } : data);
         window.__writes = (window.__writes || 0) + 1;
-        emit(name);
+        emitCollection(parentOf(ref));
+        emitDoc(ref);
       }
       export async function updateDoc(ref, data) { return setDoc(ref, data, { merge: true }); }`,
   };

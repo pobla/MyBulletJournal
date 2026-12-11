@@ -246,4 +246,7 @@
     <string name="mood_ok">Okay</string>
     <string name="mood_meh">Meh</string>
     <string name="mood_bad">Bad</string>
+    <string name="show_weather">Show weather</string>
+    <string name="show_mood">Show mood</string>
+    <string name="trackers_prefs_desc">Hide what you don\'t use. Nothing is deleted, and the setting is shared with the web.</string>
 </resources>

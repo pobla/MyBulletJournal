@@ -91,6 +91,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import com.pobla.cuaderno.ui.components.rememberTrackerPrefs
+import com.pobla.cuaderno.ui.components.trackersTitle
+import com.pobla.cuaderno.ui.components.TrackerPrefs
 
 @Composable
 fun MonthRoute(
@@ -161,6 +164,7 @@ fun MonthScreen(
 ) {
     val motion = MaterialTheme.motionScheme
     val isMonth = state.mode == MonthMode.MONTH
+    val trackerPrefs = rememberTrackerPrefs()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -234,11 +238,13 @@ fun MonthScreen(
                         modifier = Modifier.animateItem(),
                     )
                 }
-                item(key = "tracker_title") { SectionTitle(stringResource(R.string.section_trackers)) }
-                item(key = "tracker") { MonthTracker(state = state, onOpenDay = onOpenDay) }
+                if (trackerPrefs.any) {
+                    item(key = "tracker_title") { SectionTitle(trackersTitle(trackerPrefs)) }
+                    item(key = "tracker") { MonthTracker(state = state, prefs = trackerPrefs, onOpenDay = onOpenDay) }
+                }
                 item(key = "cal_title") { SectionTitle(stringResource(R.string.month_calendar)) }
                 items(state.days, key = { "d_${it.date.toEpochDay()}" }) { day ->
-                    CalendarLine(day = day, onClick = { onOpenDay(day.date) })
+                    CalendarLine(day = day, prefs = trackerPrefs, onClick = { onOpenDay(day.date) })
                 }
             } else {
                 state.future.forEach { (month, entries) ->
@@ -341,7 +347,7 @@ private fun MonthEntryRow(
 
 /** Línea del calendario: "23 L  ○ Dentista · ○ Cena" + frase; toca para abrir el día. */
 @Composable
-private fun CalendarLine(day: MonthDayUi, onClick: () -> Unit) {
+private fun CalendarLine(day: MonthDayUi, prefs: TrackerPrefs, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val weekend = day.date.dayOfWeek.value >= 6
     Surface(
@@ -393,10 +399,10 @@ private fun CalendarLine(day: MonthDayUi, onClick: () -> Unit) {
                 }
             }
             // Tiempo y ánimo del día
-            day.weather?.let {
+            day.weather?.takeIf { prefs.weather }?.let {
                 Box(Modifier.padding(top = 4.dp, end = 4.dp)) { WeatherIcon(it, 18.dp) }
             }
-            day.mood?.let {
+            day.mood?.takeIf { prefs.mood }?.let {
                 Box(Modifier.padding(top = 3.dp, end = 6.dp)) { MoodDot(it, 20.dp) }
             }
             val dotColor = when (day.status) {
@@ -417,7 +423,7 @@ private fun CalendarLine(day: MonthDayUi, onClick: () -> Unit) {
  * y el símbolo del tiempo de cada día. Toca un día para abrirlo.
  */
 @Composable
-private fun MonthTracker(state: MonthUiState, onOpenDay: (LocalDate) -> Unit) {
+private fun MonthTracker(state: MonthUiState, prefs: TrackerPrefs, onOpenDay: (LocalDate) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val lead = state.month.atDay(1).dayOfWeek.value - 1 // huecos hasta el lunes
     val cells: List<MonthDayUi?> = List(lead) { null } + state.days
@@ -441,7 +447,8 @@ private fun MonthTracker(state: MonthUiState, onOpenDay: (LocalDate) -> Unit) {
                         val day = week.getOrNull(i)
                         Box(Modifier.weight(1f).aspectRatio(1f)) {
                             if (day != null) {
-                                val bg = day.mood?.let { Color(it.color).copy(alpha = 0.85f) } ?: colors.surface
+                                val mood = day.mood?.takeIf { prefs.mood }
+                                val bg = mood?.let { Color(it.color).copy(alpha = 0.85f) } ?: colors.surface
                                 Surface(
                                     onClick = { onOpenDay(day.date) },
                                     shape = MaterialTheme.shapes.small,
@@ -453,15 +460,15 @@ private fun MonthTracker(state: MonthUiState, onOpenDay: (LocalDate) -> Unit) {
                                         Text(
                                             "${day.date.dayOfMonth}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (day.mood != null) Color(0xFF1E1B16) else colors.onSurfaceVariant,
+                                            color = if (mood != null) Color(0xFF1E1B16) else colors.onSurfaceVariant,
                                             modifier = Modifier.align(Alignment.TopStart),
                                         )
-                                        day.weather?.let {
+                                        day.weather?.takeIf { prefs.weather }?.let {
                                             Box(Modifier.align(Alignment.BottomEnd)) {
                                                 WeatherIcon(
                                                     it,
                                                     16.dp,
-                                                    tint = if (day.mood != null) Color(0xFF1E1B16) else colors.onSurfaceVariant,
+                                                    tint = if (mood != null) Color(0xFF1E1B16) else colors.onSurfaceVariant,
                                                 )
                                             }
                                         }
@@ -473,8 +480,10 @@ private fun MonthTracker(state: MonthUiState, onOpenDay: (LocalDate) -> Unit) {
                 }
             }
             // Leyenda de colores del ánimo
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
-                Mood.entries.forEach { MoodDot(it, 16.dp) }
+            if (prefs.mood) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
+                    Mood.entries.forEach { MoodDot(it, 16.dp) }
+                }
             }
         }
     }

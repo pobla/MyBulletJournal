@@ -75,6 +75,7 @@ import androidx.compose.ui.res.stringResource
 import com.pobla.cuaderno.R
 import com.pobla.cuaderno.ui.components.WeatherIcon
 import com.pobla.cuaderno.ui.components.MoodDot
+import com.pobla.cuaderno.ui.components.rememberTrackerPrefs
 
 private const val MAX_ENTRIES_PREVIEW = 6
 
@@ -211,8 +212,13 @@ private fun HabitGrid(state: WeekUiState, onToggle: (LocalDate, Long) -> Unit) {
             }
             Spacer(Modifier.height(4.dp))
             // Tiempo y ánimo de cada día
-            TrackerGridRow(stringResource(R.string.weather), state.days) { day -> day.weather?.let { WeatherIcon(it, 20.dp) } }
-            TrackerGridRow(stringResource(R.string.mood), state.days) { day -> day.mood?.let { MoodDot(it, 22.dp) } }
+            val trackerPrefs = rememberTrackerPrefs()
+            if (trackerPrefs.weather) {
+                TrackerGridRow(stringResource(R.string.weather), state.days) { day -> day.weather?.let { WeatherIcon(it, 20.dp) } }
+            }
+            if (trackerPrefs.mood) {
+                TrackerGridRow(stringResource(R.string.mood), state.days) { day -> day.mood?.let { MoodDot(it, 22.dp) } }
+            }
             state.habits.forEach { habit ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

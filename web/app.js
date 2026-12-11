@@ -33,6 +33,8 @@ const T = {
     signIn: "Entrar con Google", signOut: "Salir", tabDay: "Día", tabWeek: "Semana", tabMonth: "Mes", tabPending: "Pendientes",
     monthMode: "Mes", futureMode: "Futuro", futureTitle: "Registro futuro", monthTasks: "Tareas del mes",
     calendar: "Calendario", monthEmpty: "Nada todavía", trackers: "Tiempo y ánimo", tracking: "Seguimiento",
+    settings: "Ajustes", showWeather: "Mostrar el tiempo", showMood: "Mostrar el ánimo",
+    prefsHint: "Oculta lo que no uses. No se borra nada y el ajuste se comparte con la app.",
     weather: "Tiempo", mood: "Ánimo", edit: "Editar", done: "Hecho", editHabits: "Hábitos",
     newHabit: "Nuevo hábito", moveUp: "Subir", moveDown: "Bajar", archive: "Quitar",
     habitsHint: "Al quitar un hábito se conserva lo que ya marcaste en días pasados.",
@@ -56,6 +58,8 @@ const T = {
     signIn: "Sign in with Google", signOut: "Sign out", tabDay: "Day", tabWeek: "Week", tabMonth: "Month", tabPending: "To copy",
     monthMode: "Month", futureMode: "Future log", futureTitle: "Future log", monthTasks: "This month",
     calendar: "Calendar", monthEmpty: "Nothing yet", trackers: "Weather & mood", tracking: "Tracking",
+    settings: "Settings", showWeather: "Show weather", showMood: "Show mood",
+    prefsHint: "Hide what you don't use. Nothing is deleted, and the setting is shared with the app.",
     weather: "Weather", mood: "Mood", edit: "Edit", done: "Done", editHabits: "Habits",
     newHabit: "New habit", moveUp: "Move up", moveDown: "Move down", archive: "Remove",
     habitsHint: "Removing a habit keeps what you already ticked on past days.",
@@ -99,6 +103,7 @@ const stamp = (ms) => new Intl.DateTimeFormat(lang, { day: "numeric", month: "sh
 const state = {
   view: "day", day: todayEpoch(), weekStart: startOfWeek(todayEpoch()), cal: null, // cal = {y, m} del mini calendario
   days: new Map(), entries: new Map(), habits: new Map(), checks: new Map(), monthEntries: new Map(), lastSyncAt: 0,
+  prefs: {}, // { showWeather, showMood, updatedAt } — compartido con la app
   month: null, monthMode: "month", // month = {y, m} de la vista Mes
 };
 let unsubscribers = [];
@@ -114,6 +119,11 @@ const wxIcon = (key, size = 24) => WX_ICONS[key] ? svgIcon(WX_ICONS[key], size, 
 const moodIcon = (level, size = 24) => MOOD_ICONS[MOOD_KEYS[level]] ? svgIcon(MOOD_ICONS[MOOD_KEYS[level]], size, `aria-label="${T.moods[level]}"`) : "";
 const moodDot = (level, size = 20) => level
   ? `<span class="mood-dot" style="width:${size}px;height:${size}px;background:${MOOD_COLORS[MOOD_KEYS[level]]}">${moodIcon(level, Math.round(size * 0.8))}</span>` : "";
+
+// Qué trackers se muestran (por defecto, los dos)
+const showWx = () => state.prefs?.showWeather !== false;
+const showMood = () => state.prefs?.showMood !== false;
+const trackersLabel = () => showWx() && showMood() ? T.trackers : showWx() ? T.weather : T.mood;
 
 // ---------- Datos derivados ----------
 const entriesOf = (epoch) =>
@@ -188,12 +198,12 @@ function renderDay() {
       <button class="btn small ${status === "done" ? "" : "primary"}" data-act="${status === "done" ? "unmark" : "markDone"}">${status === "done" ? T.unmark : T.markDone}</button></div>` : ""}
     <div class="title-row"><div class="section-title">${T.habits}</div><button class="btn text" data-act="editHabits">${T.edit}</button></div>
     <div class="chips">${habits.length ? habits.map((h) => `<button class="chip ${done.has(h.id) ? "on" : ""}" data-habit="${h.id}">${done.has(h.id) ? "✓ " : ""}${esc(h.name)}</button>`).join("") : `<span class="empty">${T.noHabits}</span>`}</div>
-    <div class="section-title">${[T.trackers, d?.weather ? T.wx[d.weather] : null, d?.mood ? T.moods[d.mood] : null].filter(Boolean).join(" · ")}</div>
-    <div class="picker ${trackersNew ? "changed" : ""}">${Object.keys(WX_ICONS).map((k) =>
-      `<button class="pick wx ${d?.weather === k ? "on" : ""}" data-weather="${k}" title="${T.wx[k]}">${wxIcon(k, 26)}</button>`).join("")}</div>
-    <div class="picker mood ${trackersNew ? "changed" : ""}">${[5, 4, 3, 2, 1].map((l) =>
+    ${showWx() || showMood() ? `<div class="section-title">${[trackersLabel(), showWx() && d?.weather ? T.wx[d.weather] : null, showMood() && d?.mood ? T.moods[d.mood] : null].filter(Boolean).join(" · ")}</div>` : ""}
+    ${showWx() ? `<div class="picker ${trackersNew ? "changed" : ""}">${Object.keys(WX_ICONS).map((k) =>
+      `<button class="pick wx ${d?.weather === k ? "on" : ""}" data-weather="${k}" title="${T.wx[k]}">${wxIcon(k, 26)}</button>`).join("")}</div>` : ""}
+    ${showMood() ? `<div class="picker mood ${trackersNew ? "changed" : ""}">${[5, 4, 3, 2, 1].map((l) =>
       `<button class="pick md ${d?.mood === l ? "on" : ""}" data-mood="${l}" title="${T.moods[l]}"
-         style="--mc:${MOOD_COLORS[MOOD_KEYS[l]]}">${moodIcon(l, 32)}</button>`).join("")}</div>
+         style="--mc:${MOOD_COLORS[MOOD_KEYS[l]]}">${moodIcon(l, 32)}</button>`).join("")}</div>` : ""}
     <div class="section-title">${T.summary}</div>
     <textarea id="summary" class="summary-input" rows="2" placeholder="${T.summaryPh}">${esc(d?.summary || "")}</textarea>
     </section>
@@ -213,8 +223,8 @@ function renderWeek() {
     <div class="section-title">${T.tracking}</div>
     <div class="card"><div class="grid">
       <span></span>${days.map((e) => `<span class="h ${e === today ? "today" : ""}">${weekLetter(e)}<br>${toDate(e).getUTCDate()}</span>`).join("")}
-      <span class="name muted">${T.weather}</span>${days.map((e) => `<span class="cell">${wxIcon(state.days.get(e)?.weather, 20)}</span>`).join("")}
-      <span class="name muted">${T.mood}</span>${days.map((e) => `<span class="cell">${moodDot(state.days.get(e)?.mood, 22)}</span>`).join("")}
+      ${showWx() ? `<span class="name muted">${T.weather}</span>${days.map((e) => `<span class="cell">${wxIcon(state.days.get(e)?.weather, 20)}</span>`).join("")}` : ""}
+      ${showMood() ? `<span class="name muted">${T.mood}</span>${days.map((e) => `<span class="cell">${moodDot(state.days.get(e)?.mood, 22)}</span>`).join("")}` : ""}
       ${habits.map((h) => `<span class="name">${esc(h.name)}</span>${days.map((e) => `<span class="dot ${doneHabitIds(e).has(h.id) ? "on" : ""}"></span>`).join("")}`).join("")}
     </div></div>`;
   const cards = days.map((e) => {
@@ -286,12 +296,12 @@ function monthTracker(mo, first, n) {
   const cells = "<span></span>".repeat(lead) + [...Array(n).keys()].map((i) => {
     const e = first + i;
     const d = state.days.get(e);
-    const bg = d?.mood ? `background:${MOOD_COLORS[MOOD_KEYS[d.mood]]};color:#1E1B16` : "";
+    const bg = showMood() && d?.mood ? `background:${MOOD_COLORS[MOOD_KEYS[d.mood]]};color:#1E1B16` : "";
     return `<button class="trk-cell ${e === today ? "today" : ""}" style="${bg}" data-open="${e}">
-      <span class="n">${i + 1}</span><span class="w">${wxIcon(d?.weather, 16)}</span></button>`;
+      <span class="n">${i + 1}</span><span class="w">${showWx() ? wxIcon(d?.weather, 16) : ""}</span></button>`;
   }).join("");
   const legend = [5, 4, 3, 2, 1].map((l) => `<span class="leg">${moodDot(l, 16)} ${T.moods[l]}</span>`).join("");
-  return `<div class="card trk-card"><div class="trk-grid">${head}${cells}</div><div class="legend">${legend}</div></div>`;
+  return `<div class="card trk-card"><div class="trk-grid">${head}${cells}</div>${showMood() ? `<div class="legend">${legend}</div>` : ""}</div>`;
 }
 
 function renderMonth() {
@@ -322,7 +332,7 @@ function renderMonth() {
     return `<button class="cal-line ${e === today ? "today" : ""}" data-open="${e}">
       <span class="num">${i + 1}<small class="${dow >= 5 ? "we" : ""}">${weekLetter(e)}</small></span>
       <span>${events ? `<div class="ev">${events}</div>` : ""}${d?.summary ? `<div class="sm">“${esc(d.summary)}”</div>` : ""}${open ? `<div class="sm" style="font-style:normal">• ${open}</div>` : ""}</span>
-      <span class="line-trk">${wxIcon(d?.weather, 18)}${moodDot(d?.mood, 20)}<span class="dot-s ${st === "pending" ? "pending" : st === "changed" ? "changed" : ""}"></span></span></button>`;
+      <span class="line-trk">${showWx() ? wxIcon(d?.weather, 18) : ""}${showMood() ? moodDot(d?.mood, 20) : ""}<span class="dot-s ${st === "pending" ? "pending" : st === "changed" ? "changed" : ""}"></span></span></button>`;
   }).join("");
   return `${seg}
     <div class="nav">
@@ -334,7 +344,7 @@ function renderMonth() {
     <div class="month-layout">
       <section class="month-tasks"><div class="section-title">${T.monthTasks}</div><div class="card">${monthEntryList(ymOf(mo))}</div></section>
       <section>
-        <div class="section-title">${T.trackers}</div>${monthTracker(mo, first, n)}
+        ${showWx() || showMood() ? `<div class="section-title">${trackersLabel()}</div>${monthTracker(mo, first, n)}` : ""}
         <div class="section-title">${T.calendar}</div><div class="cal-list">${lines}</div>
       </section>
     </div>`;
@@ -524,6 +534,19 @@ function updateAddBar() {
   $("#add-text").placeholder = T.addPh(T.types[addType]);
 }
 $("#habits-close").addEventListener("click", () => $("#habits-dialog").close());
+
+// Ajustes: mostrar/ocultar tiempo y ánimo (se guardan en la cuenta y los lee también la app)
+$("#prefs-open").title = T.settings;
+$("#prefs-open").setAttribute("aria-label", T.settings);
+$("#prefs-open").addEventListener("click", () => {
+  $("#pref-weather").checked = showWx();
+  $("#pref-mood").checked = showMood();
+  $("#prefs-dialog").showModal();
+});
+$("#prefs-close").addEventListener("click", () => $("#prefs-dialog").close());
+for (const id of ["#pref-weather", "#pref-mood"]) {
+  $(id).addEventListener("change", () => save(setPrefs($("#pref-weather").checked, $("#pref-mood").checked)));
+}
 $("#habit-add").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const input = $("#habit-new");
@@ -647,6 +670,10 @@ async function toggleHabit(epoch, habitId) {
     { epochDay: epoch, date: isoDate(epoch), habitId, done: !done, updatedAt: now() });
   await touchDay(epoch);
 }
+async function setPrefs(showWeather, showMood) {
+  await setDoc(doc(db, ...userPath()), { prefs: { showWeather, showMood, updatedAt: now() } }, { merge: true });
+}
+
 // Hábitos. La app los identifica con un número (las marcas de cada día apuntan a él), así que
 // los creados en la web usan la marca de tiempo como id numérico para no chocar con los del móvil.
 async function addHabit(name) {
@@ -707,7 +734,11 @@ function listen(uid) {
     sub("habits", state.habits, (v) => v.id),
     sub("habitChecks", state.checks, (_, id) => id),
     sub("monthEntries", state.monthEntries, (_, id) => id),
-    onSnapshot(doc(db, ...base), (snap) => { state.lastSyncAt = snap.data()?.lastSyncAt || 0; render(); }),
+    onSnapshot(doc(db, ...base), (snap) => {
+      state.lastSyncAt = snap.data()?.lastSyncAt || 0;
+      state.prefs = snap.data()?.prefs || {};
+      render();
+    }),
   ];
 }
 

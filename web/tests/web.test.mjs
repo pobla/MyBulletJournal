@@ -155,3 +155,30 @@ test("en el móvil no hay barra lateral", async () => {
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("ajustes: ocultar tiempo y ánimo (sin borrar nada)", async () => {
+  const { page, errors } = await open({ width: 1280 });
+  assert.ok(await page.$("[data-weather=sun]"), "por defecto se ve el tiempo");
+  await page.click("#prefs-open");
+  await page.click("#pref-weather"); // ocultar el tiempo
+  await page.waitForFunction(() => !document.querySelector("[data-weather]"));
+  assert.ok(await page.$('[data-mood="3"]'), "el ánimo sigue visible");
+  await page.click("#pref-mood"); // ocultar también el ánimo
+  await page.waitForFunction(() => !document.querySelector("[data-mood]"));
+  await page.click("#prefs-close");
+  assert.ok(!(await page.textContent("#view")).includes("Tiempo y ánimo"));
+  // Semana y mes tampoco los muestran
+  await page.click(".tab[data-view=week]");
+  assert.ok(!(await page.textContent(".grid")).includes("Tiempo"));
+  await page.click(".tab[data-view=month]");
+  assert.equal(await page.$(".trk-grid"), null);
+  // Volver a mostrarlos: los datos siguen ahí (ayer: lluvia y "regular")
+  await page.click("#prefs-open");
+  await page.click("#pref-weather");
+  await page.click("#pref-mood");
+  await page.click("#prefs-close");
+  await page.waitForSelector(".trk-grid");
+  assert.ok((await page.$$eval(".trk-cell[style*='background']", (c) => c.length)) >= 1, "los colores del ánimo vuelven");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

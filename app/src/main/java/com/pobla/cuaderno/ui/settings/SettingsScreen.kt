@@ -110,6 +110,8 @@ fun SettingsRoute(viewModel: SettingsViewModel = viewModel(factory = SettingsVie
     val dynamicColor by viewModel.dynamicColor.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val reminders by viewModel.reminders.collectAsStateWithLifecycle()
+    val showWeather by viewModel.showWeather.collectAsStateWithLifecycle()
+    val showMood by viewModel.showMood.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // Estado del permiso de notificaciones; se refresca al volver a la app (p. ej. desde Ajustes del sistema).
@@ -135,6 +137,10 @@ fun SettingsRoute(viewModel: SettingsViewModel = viewModel(factory = SettingsVie
     }
 
     SettingsScreen(
+        showWeather = showWeather,
+        showMood = showMood,
+        onShowWeatherChange = viewModel::setShowWeather,
+        onShowMoodChange = viewModel::setShowMood,
         habits = habits,
         reminders = reminders,
         notificationsAllowed = notificationsAllowed,
@@ -175,6 +181,10 @@ private fun openNotificationSettings(context: Context) {
 
 @Composable
 fun SettingsScreen(
+    showWeather: Boolean,
+    showMood: Boolean,
+    onShowWeatherChange: (Boolean) -> Unit,
+    onShowMoodChange: (Boolean) -> Unit,
     habits: List<HabitEntity>,
     reminders: Map<ReminderKind, ReminderSetting>,
     notificationsAllowed: Boolean,
@@ -309,6 +319,19 @@ fun SettingsScreen(
                 }
             }
 
+            item(key = "trackers_title") { SectionTitle(stringResource(R.string.section_trackers)) }
+            item(key = "trackers_prefs") {
+                SettingsCard {
+                    Text(
+                        stringResource(R.string.trackers_prefs_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SwitchRow(stringResource(R.string.show_weather), showWeather, onShowWeatherChange)
+                    SwitchRow(stringResource(R.string.show_mood), showMood, onShowMoodChange)
+                }
+            }
+
             item(key = "cloud_title") { SectionTitle(stringResource(R.string.cloud_title)) }
             item(key = "cloud") { CloudCard() }
 
@@ -414,6 +437,14 @@ fun SettingsScreen(
             },
             dismissButton = { TextButton(onClick = { archiving = null }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
