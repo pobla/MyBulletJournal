@@ -6,7 +6,7 @@ App Android (Kotlin + Jetpack Compose, Material 3, minSdk 26) para apuntar cosas
 
 ## Instalar en el móvil (sin ordenador)
 
-Cada push a GitHub compila un APK debug firmado (workflow `.github/workflows/android.yml`):
+Cada push compila y prueba la app y la web. **Solo al fusionar en `main`** se publica el APK en la release `debug-latest` (la que usa el actualizador) y se despliegan la web y las reglas; en otras ramas el APK queda como artefacto de Actions para probarlo a mano. Workflow `.github/workflows/android.yml`:
 
 1. **Lo más cómodo:** en el repo, abre *Releases* → **debug-latest** y descarga `cuaderno-de-bolsillo-N.apk`. Se actualiza en cada push.
 2. **Alternativa:** pestaña *Actions* → última ejecución verde → *Artifacts* (descarga un .zip con el APK dentro).

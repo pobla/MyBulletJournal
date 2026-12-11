@@ -76,7 +76,10 @@ jobs:
           retention-days: 30
 
       # Release "debug-latest": enlace fijo y fácil de descargar desde el móvil.
+      # Solo desde main (al fusionar una PR): es la versión que ve el actualizador de la app.
+      # En otras ramas se compila y se prueba, y el APK queda como artefacto para probarlo a mano.
       - name: Publicar en la release debug-latest
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
