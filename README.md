@@ -12,9 +12,18 @@ Cada push compila y prueba la app y la web. **Solo al fusionar en `main`** se pu
 2. **Alternativa:** pestaña *Actions* → última ejecución verde → *Artifacts* (descarga un .zip con el APK dentro).
 3. Abre el .apk y permite "instalar apps desconocidas" para el navegador/gestor de archivos la primera vez.
 
-Todas las compilaciones se firman con la misma clave debug (`keystore/debug.keystore`, contraseña `android`), así que cada APK nuevo se instala **encima** del anterior sin perder datos. Es una clave de depuración: no la uses para publicar en Play Store.
+La CI compila el APK **release** firmado con una clave privada que está en los secretos del repo, así que cada APK nuevo se instala **encima** del anterior sin perder datos (y Play Protect no lo trata como una app de depuración). Secretos necesarios en *Settings → Secrets and variables → Actions*:
 
-También puedes lanzar una compilación a mano: *Actions* → *APK debug* → *Run workflow*.
+| Secreto | Contenido |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | el fichero `.jks` en base64 (`base64 -w0 release.jks`) |
+| `RELEASE_KEYSTORE_PASSWORD` | contraseña del keystore |
+| `RELEASE_KEY_ALIAS` | alias de la clave (p. ej. `cuaderno`) |
+| `RELEASE_KEY_PASSWORD` | contraseña de la clave |
+
+Sin esos secretos el APK sale firmado con la clave debug del repo (`keystore/debug.keystore`): sirve para probar en ramas, pero la publicación en `debug-latest` desde `main` falla a propósito. **Guarda una copia del `.jks` y sus contraseñas fuera de GitHub:** si se pierde, ningún APK nuevo podrá instalarse encima del actual. La huella SHA-1 de la clave tiene que estar registrada en Firebase (*Configuración del proyecto → Tu app Android → Huellas digitales*) para que funcione el login con Google; el log del paso "Renombrar APK" la muestra.
+
+También puedes lanzar una compilación a mano: *Actions* → *APK* → *Run workflow*.
 
 ### Actualizaciones automáticas
 
