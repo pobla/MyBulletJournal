@@ -8,7 +8,7 @@ App Android (Kotlin + Jetpack Compose, Material 3, minSdk 26) para apuntar cosas
 
 Cada push a GitHub compila un APK debug firmado (workflow `.github/workflows/android.yml`):
 
-1. **Lo más cómodo:** en el repo, abre *Releases* → **debug-latest** y descarga `cuaderno-de-bolsillo-N.apk`. Se actualiza en cada push.
+1. **Lo más cómodo:** en el repo, abre *Releases* → **debug-latest** y descarga `cuaderno-de-bolsillo-N.apk`. Se actualiza en cada push a `main`; en otras ramas y PRs el APK queda solo como artefacto del run de Actions.
 2. **Alternativa:** pestaña *Actions* → última ejecución verde → *Artifacts* (descarga un .zip con el APK dentro).
 3. Abre el .apk y permite "instalar apps desconocidas" para el navegador/gestor de archivos la primera vez.
 

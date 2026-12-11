@@ -4,12 +4,15 @@ on:
   push:
   workflow_dispatch:
 
+# Por defecto solo lectura: compilar y probar no necesita más.
+# Solo el job "release" (únicamente en main) puede escribir.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: apk-${{ github.ref }}
-  cancel-in-progress: true
+  # En main no se cancela: cortar a medias una publicación dejaría la release o el despliegue a medias.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -75,11 +78,27 @@ jobs:
           path: out/*
           retention-days: 30
 
-      # Release "debug-latest": enlace fijo y fácil de descargar desde el móvil.
+  # Release "debug-latest": enlace fijo y fácil de descargar desde el móvil, y de donde
+  # lee el actualizador de la app. Solo se publica desde main; en otras ramas y PRs
+  # el APK queda únicamente como artefacto del run.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar artefacto
+        uses: actions/download-artifact@v5
+        with:
+          name: cuaderno-de-bolsillo-debug-${{ github.run_number }}
+          path: out
+
       - name: Publicar en la release debug-latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          export GH_REPO="$GITHUB_REPOSITORY"
           gh release delete debug-latest --yes --cleanup-tag || true
           gh release create debug-latest out/*.apk out/changelog.tsv \
             --prerelease \

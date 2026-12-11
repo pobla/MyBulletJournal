@@ -1,7 +1,7 @@
 name: Web y reglas (Firebase)
 
-# Despliega la web (carpeta web/) en Firebase Hosting y las reglas de Firestore.
-# Necesita el secreto FIREBASE_SERVICE_ACCOUNT (JSON de una cuenta de servicio del proyecto).
+# Ejecuta los tests de la web en cualquier rama. Solo en main despliega la web (carpeta web/)
+# en Firebase Hosting y las reglas de Firestore. Necesita el secreto FIREBASE_SERVICE_ACCOUNT (JSON de una cuenta de servicio del proyecto).
 on:
   push:
     paths:
@@ -14,10 +14,14 @@ on:
 
 concurrency:
   group: web-${{ github.ref }}
-  cancel-in-progress: true
+  # En main no se cancela: cortar a medias una publicación dejaría la release o el despliegue a medias.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -36,6 +40,17 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm test
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
 
       - name: Comprobar secreto
         id: secret
