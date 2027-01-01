@@ -179,7 +179,7 @@ test("en el móvil no hay barra lateral", async () => {
 });
 
 test("ajustes: ocultar tiempo y ánimo (sin borrar nada)", async () => {
-  const { page, errors } = await open({ width: 1280 });
+  const { page, errors, today } = await open({ width: 1280 });
   assert.ok(await page.$("[data-weather=sun]"), "por defecto se ve el tiempo");
   await page.click("#prefs-open");
   await page.click("#pref-weather"); // ocultar el tiempo
@@ -200,6 +200,11 @@ test("ajustes: ocultar tiempo y ánimo (sin borrar nada)", async () => {
   await page.click("#pref-mood");
   await page.click("#prefs-close");
   await page.waitForSelector(".trk-grid");
+  // El día 1 de cada mes, "ayer" cae en el mes anterior: ir a ese mes para ver su ánimo.
+  if (new Date(today * 86400e3).getUTCDate() === 1) {
+    await page.click("[data-act=monthPrev]");
+    await page.waitForSelector(".trk-grid");
+  }
   assert.ok((await page.$$eval(".trk-cell[style*='background']", (c) => c.length)) >= 1, "los colores del ánimo vuelven");
   assert.deepEqual(errors, []);
   await page.close();
