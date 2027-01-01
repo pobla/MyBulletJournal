@@ -121,6 +121,8 @@ body {
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { border-radius: 999px; padding: 6px 14px; border: 1px solid var(--outline); color: var(--muted); }
 .chip.on { background: var(--primary-soft); border-color: transparent; color: var(--ink); font-weight: 600; }
+.chip.part { border: 2px solid var(--primary); color: var(--ink); }
+.chip .count { font-variant-numeric: tabular-nums; opacity: .8; margin-left: 2px; }
 
 .summary { font-style: italic; color: var(--muted); }
 .entries { list-style: none; margin: 0; padding: 0; }
@@ -137,6 +139,10 @@ body {
 .grid .name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 22px; height: 22px; border-radius: 50%; margin: 0 auto; border: 1px solid var(--outline); }
 .dot.on { background: var(--primary); border-color: transparent; }
+.dot.part {
+  border: 2px solid var(--primary); color: var(--primary); font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+}
 
 /* Escritura desde la web */
 .chip { font: inherit; cursor: pointer; background: transparent; }
@@ -346,6 +352,10 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .35); }
 }
 .habit-list button:hover:not(:disabled) { background: var(--surface-high); color: var(--ink); }
 .habit-list button:disabled { opacity: .3; cursor: default; }
+.habit-list select {
+  font: inherit; font-size: 13px; color: var(--muted); background: transparent; border: 1px solid var(--outline);
+  border-radius: 10px; padding: 4px 6px; cursor: pointer;
+}
 .empty.small { font-size: 13px; margin: 10px 4px 0; }
 
 /* ---------- Ajustes ---------- */

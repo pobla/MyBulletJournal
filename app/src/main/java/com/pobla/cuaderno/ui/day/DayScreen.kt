@@ -555,7 +555,11 @@ private fun HabitsRow(habits: List<HabitUi>, onToggle: (Long) -> Unit) {
                     )
                     onToggle(habit.id)
                 },
-                label = { Text(habit.name) },
+                label = {
+                    Text(
+                        if (habit.timesPerDay > 1) "${habit.name}  ${habit.count}/${habit.timesPerDay}" else habit.name,
+                    )
+                },
                 leadingIcon = {
                     AnimatedVisibility(
                         visible = habit.done,
@@ -570,6 +574,9 @@ private fun HabitsRow(habits: List<HabitUi>, onToggle: (Long) -> Unit) {
                     BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
                 } else if (habit.done) {
                     null
+                } else if (habit.count > 0) {
+                    // A medias (p. ej. 1 de 2): borde del color principal.
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                 } else {
                     BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 },

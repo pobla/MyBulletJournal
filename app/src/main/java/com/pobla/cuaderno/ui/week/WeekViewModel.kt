@@ -26,7 +26,7 @@ import java.time.LocalDate
 import com.pobla.cuaderno.model.Mood
 import com.pobla.cuaderno.model.Weather
 
-data class WeekHabit(val id: Long, val name: String)
+data class WeekHabit(val id: Long, val name: String, val timesPerDay: Int = 1)
 
 data class WeekDayUi(
     val date: LocalDate,
@@ -34,6 +34,8 @@ data class WeekDayUi(
     val summary: String,
     val entries: List<EntryUi>,
     val doneHabitIds: Set<Long>,
+    /** Veces hechas de los hábitos a medias (p. ej. 1 de 2). */
+    val partialHabitCounts: Map<Long, Int> = emptyMap(),
     val status: TranscribeStatus,
     val weather: Weather? = null,
     val mood: Mood? = null,
@@ -100,12 +102,15 @@ private fun RangeData.toUiState(start: LocalDate): WeekUiState {
     val daysById = days.associateBy { it.epochDay }
     val entriesByDay = entries.groupBy { it.epochDay }
     val doneByDay = checks.filter { it.done }.groupBy({ it.epochDay }, { it.habitId })
+    val partialByDay = checks.filter { !it.done && it.count > 0 }
+        .groupBy { it.epochDay }
+        .mapValues { (_, list) -> list.associate { it.habitId to it.count } }
 
     return WeekUiState(
         weekStart = start,
         isCurrentWeek = start == today.startOfWeek(),
         loaded = true,
-        habits = habits.map { WeekHabit(it.id, it.name) },
+        habits = habits.map { WeekHabit(it.id, it.name, it.timesPerDay) },
         days = (0L..6L).map { offset ->
             val date = start.plusDays(offset)
             val key = date.toEpochDay()
@@ -114,6 +119,7 @@ private fun RangeData.toUiState(start: LocalDate): WeekUiState {
             val last = day?.lastTranscribedAt
             val dayEntries = entriesByDay[key].orEmpty()
             val done = doneByDay[key].orEmpty().toSet()
+            val partial = partialByDay[key].orEmpty()
             val summary = day?.summary.orEmpty()
             WeekDayUi(
                 date = date,
@@ -130,10 +136,11 @@ private fun RangeData.toUiState(start: LocalDate): WeekUiState {
                     )
                 },
                 doneHabitIds = done,
+                partialHabitCounts = partial,
                 weather = Weather.fromKey(day?.weather),
                 mood = Mood.fromLevel(day?.mood),
                 status = transcribeStatus(
-                    hasContent = dayEntries.isNotEmpty() || done.isNotEmpty() || summary.isNotBlank() ||
+                    hasContent = dayEntries.isNotEmpty() || done.isNotEmpty() || partial.isNotEmpty() || summary.isNotBlank() ||
                         day?.weather != null || day?.mood != null,
                     transcribed = transcribed,
                     lastTranscribedAt = last,

@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PhotoEntity::class,
         MonthEntryEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -72,6 +72,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v6 → v7: hábitos de varias veces al día. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE habits ADD COLUMN timesPerDay INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE habit_checks ADD COLUMN count INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE habit_checks SET count = 1 WHERE done = 1")
+            }
+        }
+
         fun build(context: Context): AppDatabase {
             // Hábitos iniciales en el idioma del móvil al instalar.
             val defaultHabits = context.resources.getStringArray(com.pobla.cuaderno.R.array.default_habits)
@@ -86,7 +95,7 @@ abstract class AppDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
         }
     }

@@ -38,6 +38,7 @@ const T = {
     weather: "Tiempo", mood: "Ánimo", edit: "Editar", done: "Hecho", editHabits: "Hábitos",
     newHabit: "Nuevo hábito", moveUp: "Subir", moveDown: "Bajar", archive: "Quitar",
     habitsHint: "Al quitar un hábito se conserva lo que ya marcaste en días pasados.",
+    timesPerDay: "Veces al día", timesN: (n) => `${n}×/día`,
     archiveConfirm: (n) => `¿Quitar «${n}»? Dejará de aparecer en los días nuevos; lo ya marcado se conserva.`,
     wx: { sun: "Sol", partly: "Sol y nubes", cloud: "Nublado", rain: "Lluvia", storm: "Tormenta", wind: "Viento", snow: "Nieve" },
     moods: { 5: "Genial", 4: "Bien", 3: "Normal", 2: "Regular", 1: "Mal" }, toNextMonth: (m) => `Pasar a ${m.toLowerCase()}`,
@@ -63,6 +64,7 @@ const T = {
     weather: "Weather", mood: "Mood", edit: "Edit", done: "Done", editHabits: "Habits",
     newHabit: "New habit", moveUp: "Move up", moveDown: "Move down", archive: "Remove",
     habitsHint: "Removing a habit keeps what you already ticked on past days.",
+    timesPerDay: "Times a day", timesN: (n) => `${n}×/day`,
     archiveConfirm: (n) => `Remove “${n}”? It won't show on new days; what you ticked is kept.`,
     wx: { sun: "Sunny", partly: "Sun and clouds", cloud: "Cloudy", rain: "Rain", storm: "Storm", wind: "Windy", snow: "Snow" },
     moods: { 5: "Great", 4: "Good", 3: "Okay", 2: "Meh", 1: "Bad" }, toNextMonth: (m) => `Move to ${m}`,
@@ -132,10 +134,22 @@ const entriesOf = (epoch) =>
 const activeHabits = () => [...state.habits.values()].filter((h) => !h.archived).sort((a, b) => a.position - b.position);
 const doneHabitIds = (epoch) =>
   new Set([...state.checks.values()].filter((c) => c.epochDay === epoch && c.done).map((c) => c.habitId));
+// Hábitos de varias veces al día (p. ej. un antibiótico 2 veces): cada toque suma una vez.
+const MAX_TIMES = 6;
+const timesOf = (h) => Math.max(1, Number(h?.timesPerDay) || 1);
+// Veces hechas en un día; "hecho" siempre cuenta como completo (igual que en la app).
+function habitCount(epoch, h) {
+  const c = state.checks.get(`${epoch}_${h.id}`);
+  if (!c) return 0;
+  const times = timesOf(h);
+  return c.done ? times : Math.min(Math.max(0, Number(c.count) || 0), times - 1);
+}
+const touchedHabits = (epoch) =>
+  [...state.checks.values()].filter((c) => c.epochDay === epoch && (c.done || (c.count || 0) > 0)).length;
 
 function dayStatus(epoch) {
   const d = state.days.get(epoch);
-  const hasContent = entriesOf(epoch).length > 0 || doneHabitIds(epoch).size > 0 || (d?.summary || "").trim() !== "" ||
+  const hasContent = entriesOf(epoch).length > 0 || touchedHabits(epoch) > 0 || (d?.summary || "").trim() !== "" ||
     d?.weather != null || d?.mood != null;
   if (d?.transcribed) return "done";
   if (d?.lastTranscribedAt) return "changed";
@@ -197,7 +211,10 @@ function renderDay() {
     ${status ? `<div class="status ${status}"><span>${statusText}${d?.lastTranscribedAt && status === "done" ? ` · <span class="empty">${stamp(d.lastTranscribedAt)}</span>` : ""}</span>
       <button class="btn small ${status === "done" ? "" : "primary"}" data-act="${status === "done" ? "unmark" : "markDone"}">${status === "done" ? T.unmark : T.markDone}</button></div>` : ""}
     <div class="title-row"><div class="section-title">${T.habits}</div><button class="btn text" data-act="editHabits">${T.edit}</button></div>
-    <div class="chips">${habits.length ? habits.map((h) => `<button class="chip ${done.has(h.id) ? "on" : ""}" data-habit="${h.id}">${done.has(h.id) ? "✓ " : ""}${esc(h.name)}</button>`).join("") : `<span class="empty">${T.noHabits}</span>`}</div>
+    <div class="chips">${habits.length ? habits.map((h) => {
+      const times = timesOf(h), n = habitCount(e, h), on = done.has(h.id);
+      return `<button class="chip ${on ? "on" : n > 0 ? "part" : ""}" data-habit="${h.id}">${on ? "✓ " : ""}${esc(h.name)}${times > 1 ? ` <span class="count">${n}/${times}</span>` : ""}</button>`;
+    }).join("") : `<span class="empty">${T.noHabits}</span>`}</div>
     ${showWx() || showMood() ? `<div class="section-title">${[trackersLabel(), showWx() && d?.weather ? T.wx[d.weather] : null, showMood() && d?.mood ? T.moods[d.mood] : null].filter(Boolean).join(" · ")}</div>` : ""}
     ${showWx() ? `<div class="picker ${trackersNew ? "changed" : ""}">${Object.keys(WX_ICONS).map((k) =>
       `<button class="pick wx ${d?.weather === k ? "on" : ""}" data-weather="${k}" title="${T.wx[k]}">${wxIcon(k, 26)}</button>`).join("")}</div>` : ""}
@@ -225,7 +242,10 @@ function renderWeek() {
       <span></span>${days.map((e) => `<span class="h ${e === today ? "today" : ""}">${weekLetter(e)}<br>${toDate(e).getUTCDate()}</span>`).join("")}
       ${showWx() ? `<span class="name muted">${T.weather}</span>${days.map((e) => `<span class="cell">${wxIcon(state.days.get(e)?.weather, 20)}</span>`).join("")}` : ""}
       ${showMood() ? `<span class="name muted">${T.mood}</span>${days.map((e) => `<span class="cell">${moodDot(state.days.get(e)?.mood, 22)}</span>`).join("")}` : ""}
-      ${habits.map((h) => `<span class="name">${esc(h.name)}</span>${days.map((e) => `<span class="dot ${doneHabitIds(e).has(h.id) ? "on" : ""}"></span>`).join("")}`).join("")}
+      ${habits.map((h) => `<span class="name">${esc(h.name)}</span>${days.map((e) => {
+        const n = habitCount(e, h), on = doneHabitIds(e).has(h.id);
+        return `<span class="dot ${on ? "on" : n > 0 ? "part" : ""}">${!on && n > 0 ? n : ""}</span>`;
+      }).join("")}`).join("")}
     </div></div>`;
   const cards = days.map((e) => {
     const d = state.days.get(e);
@@ -253,7 +273,7 @@ function renderPending() {
     const d = state.days.get(e);
     const parts = [];
     const n = entriesOf(e).length; if (n) parts.push(T.entries(n));
-    const h = doneHabitIds(e).size; if (h) parts.push(T.habitsN(h));
+    const h = touchedHabits(e); if (h) parts.push(T.habitsN(h));
     return `<div class="card clickable" data-open="${e}">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>${e === todayEpoch() ? `${T.today} · ` : ""}${dayMonth(e)}</strong>${pill(dayStatus(e))}</div>
       <div class="empty">${parts.join(" · ")}</div>
@@ -356,6 +376,8 @@ function renderHabitsEditor() {
   $("#habits-edit").innerHTML = list.map((h, i) => `
     <li>
       <input id="hname-${h.id}" value="${esc(h.name)}" data-hrename="${h.id}" aria-label="${esc(h.name)}">
+      <select data-htimes="${h.id}" title="${T.timesPerDay}" aria-label="${T.timesPerDay}">${[...Array(MAX_TIMES).keys()].map((k) =>
+        `<option value="${k + 1}" ${timesOf(h) === k + 1 ? "selected" : ""}>${T.timesN(k + 1)}</option>`).join("")}</select>
       <button type="button" data-hmove="${h.id}" data-dir="-1" title="${T.moveUp}" ${i === 0 ? "disabled" : ""}>↑</button>
       <button type="button" data-hmove="${h.id}" data-dir="1" title="${T.moveDown}" ${i === list.length - 1 ? "disabled" : ""}>↓</button>
       <button type="button" data-harchive="${h.id}" title="${T.archive}">✕</button>
@@ -523,6 +545,8 @@ document.addEventListener("change", (ev) => {
     if (h && name && name !== h.name) save(renameHabit(h.id, name));
     else if (h) ev.target.value = h.name;
   }
+  const tms = ev.target.dataset?.htimes;
+  if (tms) save(setHabitTimes(Number(tms), Number(ev.target.value)));
 });
 
 // ---------- Barra de añadir (con los atajos de la app: "o " evento, "- " nota) ----------
@@ -665,9 +689,12 @@ async function deleteEntry(docId) {
   await touchDay(e.epochDay);
 }
 async function toggleHabit(epoch, habitId) {
-  const done = doneHabitIds(epoch).has(habitId);
+  const h = state.habits.get(habitId) || { id: habitId };
+  const times = timesOf(h);
+  const current = habitCount(epoch, h);
+  const count = current >= times ? 0 : current + 1;
   await setDoc(doc(db, ...userPath(), "habitChecks", `${epoch}_${habitId}`),
-    { epochDay: epoch, date: isoDate(epoch), habitId, done: !done, updatedAt: now() });
+    { epochDay: epoch, date: isoDate(epoch), habitId, done: count >= times, count, updatedAt: now() });
   await touchDay(epoch);
 }
 async function setPrefs(showWeather, showMood) {
@@ -679,10 +706,14 @@ async function setPrefs(showWeather, showMood) {
 async function addHabit(name) {
   const id = Date.now();
   const position = Math.max(-1, ...activeHabits().map((h) => h.position ?? 0)) + 1;
-  await setDoc(doc(db, ...userPath(), "habits", String(id)), { id, name, position, archived: false, updatedAt: now() });
+  await setDoc(doc(db, ...userPath(), "habits", String(id)), { id, name, position, archived: false, timesPerDay: 1, updatedAt: now() });
 }
 async function renameHabit(id, name) {
   await updateDoc(doc(db, ...userPath(), "habits", String(id)), { name, updatedAt: now() });
+}
+async function setHabitTimes(id, times) {
+  const t = Math.min(MAX_TIMES, Math.max(1, Math.round(times) || 1));
+  await updateDoc(doc(db, ...userPath(), "habits", String(id)), { timesPerDay: t, updatedAt: now() });
 }
 async function archiveHabit(id) {
   await updateDoc(doc(db, ...userPath(), "habits", String(id)), { archived: true, updatedAt: now() });

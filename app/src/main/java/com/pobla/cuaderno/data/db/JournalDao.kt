@@ -16,7 +16,7 @@ const val PENDING_DAYS_QUERY = """
                d.lastTranscribedAt AS lastTranscribedAt,
                (d.weather IS NOT NULL OR d.mood IS NOT NULL) AS hasTrackers,
                (SELECT COUNT(*) FROM entries e WHERE e.epochDay = d.epochDay AND e.deleted = 0) AS entryCount,
-               (SELECT COUNT(*) FROM habit_checks h WHERE h.epochDay = d.epochDay AND h.done = 1) AS habitCount
+               (SELECT COUNT(*) FROM habit_checks h WHERE h.epochDay = d.epochDay AND (h.done = 1 OR h.count > 0)) AS habitCount
         FROM days d
         WHERE d.transcribed = 0
     )
@@ -101,7 +101,7 @@ interface JournalDao {
         """
         SELECT * FROM habits
         WHERE archived = 0
-           OR id IN (SELECT habitId FROM habit_checks WHERE epochDay = :epochDay AND done = 1)
+           OR id IN (SELECT habitId FROM habit_checks WHERE epochDay = :epochDay AND (done = 1 OR count > 0))
         ORDER BY position, id
         """,
     )

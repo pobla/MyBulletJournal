@@ -89,10 +89,12 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="section_daily_habits">Daily habits</string>
-    <string name="habits_hint">Tap a habit to rename it. Removing one keeps what you already ticked on past days.</string>
+    <string name="habits_hint">Tap a habit to rename it or set how many times a day. Removing one keeps what you already ticked on past days.</string>
     <string name="new_habit">New habit</string>
     <string name="add_habit">Add habit</string>
-    <string name="rename_habit">Rename habit</string>
+    <string name="edit_habit">Edit habit</string>
+    <string name="times_per_day">Times a day</string>
+    <string name="times_per_day_short">%1$d times a day</string>
     <string name="remove_habit_title">Remove “%1$s”</string>
     <string name="remove_habit_text">It won\'t show up on new days. What you already ticked is kept.</string>
     <string name="remove">Remove</string>

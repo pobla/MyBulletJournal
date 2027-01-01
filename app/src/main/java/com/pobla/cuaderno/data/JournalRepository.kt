@@ -6,6 +6,7 @@ import com.pobla.cuaderno.data.db.DayEntity
 import com.pobla.cuaderno.data.db.EntryEntity
 import com.pobla.cuaderno.data.db.HabitCheckEntity
 import com.pobla.cuaderno.data.db.HabitEntity
+import com.pobla.cuaderno.model.HabitProgress
 import com.pobla.cuaderno.data.db.PendingDayRow
 import com.pobla.cuaderno.model.EntryType
 import com.pobla.cuaderno.model.ImportItem
@@ -91,6 +92,14 @@ class JournalRepository(
     suspend fun renameHabit(id: Long, name: String) = db.withTransaction {
         val habit = dao.getHabit(id) ?: return@withTransaction
         dao.updateHabits(listOf(habit.copy(name = name, updatedAt = now())))
+    }
+
+    /** Veces al día (1 = un solo toque, como siempre). */
+    suspend fun setHabitTimes(id: Long, timesPerDay: Int) = db.withTransaction {
+        val habit = dao.getHabit(id) ?: return@withTransaction
+        val times = timesPerDay.coerceIn(1, HabitProgress.MAX_TIMES)
+        if (habit.timesPerDay == times) return@withTransaction
+        dao.updateHabits(listOf(habit.copy(timesPerDay = times, updatedAt = now())))
     }
 
     /** Se archiva en lugar de borrar para conservar el historial de días pasados. */
@@ -181,8 +190,10 @@ class JournalRepository(
     suspend fun toggleHabit(date: LocalDate, habitId: Long) = db.withTransaction {
         val d = date.toEpochDay()
         val t = now()
-        val current = dao.getHabitCheck(d, habitId)?.done ?: false
-        dao.upsertHabitCheck(HabitCheckEntity(d, habitId, done = !current, updatedAt = t))
+        val times = dao.getHabit(habitId)?.timesPerDay ?: 1
+        val check = dao.getHabitCheck(d, habitId)
+        val count = HabitProgress.next(check?.done ?: false, check?.count ?: 0, times)
+        dao.upsertHabitCheck(HabitCheckEntity(d, habitId, done = count >= times, updatedAt = t, count = count))
         markChanged(d, t)
     }
 
@@ -233,7 +244,8 @@ class JournalRepository(
             list.forEach { item ->
                 val habitId = item.habitId
                 if (habitId != null) {
-                    dao.upsertHabitCheck(HabitCheckEntity(d, habitId, done = true, updatedAt = t))
+                    val times = dao.getHabit(habitId)?.timesPerDay ?: 1
+                    dao.upsertHabitCheck(HabitCheckEntity(d, habitId, done = true, updatedAt = t, count = times))
                 } else {
                     dao.insertEntry(
                         EntryEntity(

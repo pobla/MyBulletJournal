@@ -233,6 +233,7 @@ private fun HabitGrid(state: WeekUiState, onToggle: (LocalDate, Long) -> Unit) {
                     )
                     state.days.forEach { day ->
                         val done = habit.id in day.doneHabitIds
+                        val partial = day.partialHabitCounts[habit.id] ?: 0
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -246,7 +247,7 @@ private fun HabitGrid(state: WeekUiState, onToggle: (LocalDate, Long) -> Unit) {
                                     onToggle(day.date, habit.id)
                                 },
                         ) {
-                            HabitDot(done = done)
+                            HabitDot(done = done, partial = partial)
                         }
                     }
                 }
@@ -273,9 +274,12 @@ private fun TrackerGridRow(label: String, days: List<WeekDayUi>, cell: @Composab
     }
 }
 
-/** Círculo de la rejilla: se rellena con un pequeño rebote al marcarlo. */
+/**
+ * Círculo de la rejilla: se rellena con un pequeño rebote al marcarlo.
+ * A medias (hábitos de varias veces al día) muestra las veces hechas con borde de color.
+ */
 @Composable
-private fun HabitDot(done: Boolean) {
+private fun HabitDot(done: Boolean, partial: Int = 0) {
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val fill by animateColorAsState(
@@ -295,8 +299,23 @@ private fun HabitDot(done: Boolean) {
             .scale(scale)
             .clip(CircleShape)
             .background(fill)
-            .border(BorderStroke(1.dp, if (done) Color.Transparent else colors.outlineVariant), CircleShape),
+            .border(
+                when {
+                    done -> BorderStroke(1.dp, Color.Transparent)
+                    partial > 0 -> BorderStroke(2.dp, colors.primary)
+                    else -> BorderStroke(1.dp, colors.outlineVariant)
+                },
+                CircleShape,
+            ),
     ) {
+        if (!done && partial > 0) {
+            Text(
+                "$partial",
+                color = colors.primary,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
         androidx.compose.animation.AnimatedVisibility(
             visible = done,
             enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),

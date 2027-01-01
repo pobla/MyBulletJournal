@@ -216,6 +216,7 @@ class CloudSync(
                     "name" to h.name,
                     "position" to h.position,
                     "archived" to h.archived,
+                    "timesPerDay" to h.timesPerDay,
                     "updatedAt" to h.updatedAt,
                 )
             }
@@ -225,6 +226,7 @@ class CloudSync(
                     "date" to LocalDate.ofEpochDay(c.epochDay).toString(),
                     "habitId" to c.habitId,
                     "done" to c.done,
+                    "count" to c.count,
                     "updatedAt" to c.updatedAt,
                 )
             }
@@ -306,6 +308,7 @@ class CloudSync(
                         position = (d.getLong("position") ?: local?.position?.toLong() ?: 0L).toInt(),
                         archived = d.getBoolean("archived") ?: false,
                         updatedAt = updatedAt,
+                        timesPerDay = (d.getLong("timesPerDay") ?: local?.timesPerDay?.toLong() ?: 1L).toInt().coerceAtLeast(1),
                     ),
                 )
             }
@@ -377,7 +380,10 @@ class CloudSync(
                 if (dao.getHabit(habitId) == null) continue
                 val local = dao.getHabitCheck(epochDay, habitId)
                 if (local != null && updatedAt <= local.updatedAt) continue
-                dao.upsertHabitCheck(HabitCheckEntity(epochDay, habitId, d.getBoolean("done") ?: false, updatedAt))
+                val done = d.getBoolean("done") ?: false
+                // Las marcas antiguas (o de una versión anterior) no traen "count".
+                val count = d.getLong("count")?.toInt() ?: if (done) 1 else 0
+                dao.upsertHabitCheck(HabitCheckEntity(epochDay, habitId, done, updatedAt, count))
             }
         }
         db.withTransaction {

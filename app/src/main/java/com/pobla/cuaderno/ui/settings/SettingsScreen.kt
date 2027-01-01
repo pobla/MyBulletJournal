@@ -102,6 +102,7 @@ import com.pobla.cuaderno.util.formatTimestamp
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import com.pobla.cuaderno.model.HabitProgress
 import androidx.compose.foundation.layout.height
 
 @Composable
@@ -159,6 +160,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = viewModel(factory = SettingsVie
         versionName = viewModel.updates.currentVersionName,
         onAdd = viewModel::addHabit,
         onRename = viewModel::renameHabit,
+        onSetTimes = viewModel::setHabitTimes,
         onArchive = viewModel::archiveHabit,
         onMove = viewModel::moveHabit,
         onDynamicColorChange = viewModel::setDynamicColor,
@@ -198,6 +200,7 @@ fun SettingsScreen(
     versionName: String,
     onAdd: (String) -> Unit,
     onRename: (Long, String) -> Unit,
+    onSetTimes: (Long, Int) -> Unit,
     onArchive: (Long) -> Unit,
     onMove: (Long, Int) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
@@ -378,22 +381,46 @@ fun SettingsScreen(
 
     renaming?.let { habit ->
         var name by rememberSaveable(habit.id) { mutableStateOf(habit.name) }
+        var times by rememberSaveable(habit.id) { mutableStateOf(habit.timesPerDay) }
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text(stringResource(R.string.rename_habit)) },
+            title = { Text(stringResource(R.string.edit_habit)) },
             text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                )
+                Column {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    // Veces al día: p. ej. 2 para un antibiótico; cada toque en el día suma una.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.times_per_day),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilledTonalIconButton(onClick = { times-- }, enabled = times > 1) {
+                            Text("−", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            "$times",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                        FilledTonalIconButton(onClick = { times++ }, enabled = times < HabitProgress.MAX_TIMES) {
+                            Text("+", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onRename(habit.id, name)
+                        if (name.trim() != habit.name) onRename(habit.id, name)
+                        onSetTimes(habit.id, times)
                         renaming = null
                     },
                     enabled = name.isNotBlank(),
@@ -789,7 +816,16 @@ private fun HabitRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         ) {
-            Text(habit.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(habit.name, style = MaterialTheme.typography.bodyLarge)
+                if (habit.timesPerDay > 1) {
+                    Text(
+                        stringResource(R.string.times_per_day_short, habit.timesPerDay),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             IconButton(onClick = onMoveUp, enabled = canMoveUp) {
                 Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up))
             }
