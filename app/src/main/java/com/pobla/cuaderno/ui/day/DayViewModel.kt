@@ -1,5 +1,6 @@
 package com.pobla.cuaderno.ui.day
 
+import com.pobla.cuaderno.model.HabitProgress
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -26,7 +27,15 @@ import java.time.LocalDate
 import com.pobla.cuaderno.model.Mood
 import com.pobla.cuaderno.model.Weather
 
-data class HabitUi(val id: Long, val name: String, val done: Boolean, val changed: Boolean)
+data class HabitUi(
+    val id: Long,
+    val name: String,
+    val done: Boolean,
+    val changed: Boolean,
+    /** Veces hechas hoy y veces al día (1 = hábito normal). */
+    val count: Int = if (done) 1 else 0,
+    val timesPerDay: Int = 1,
+)
 
 data class EntryUi(
     val id: Long,
@@ -194,6 +203,8 @@ private fun DayData.toUiState(date: LocalDate): DayUiState {
                 name = habit.name,
                 done = check?.done ?: false,
                 changed = check != null && isNew(check.updatedAt),
+                count = HabitProgress.effective(check?.done ?: false, check?.count ?: 0, habit.timesPerDay),
+                timesPerDay = habit.timesPerDay,
             )
         },
         entries = entries.map {

@@ -86,6 +86,10 @@ class SettingsViewModel(
         appScope.launch { repository.renameHabit(id, clean) }
     }
 
+    fun setHabitTimes(id: Long, timesPerDay: Int) {
+        appScope.launch { repository.setHabitTimes(id, timesPerDay) }
+    }
+
     fun archiveHabit(id: Long) {
         appScope.launch { repository.archiveHabit(id) }
     }

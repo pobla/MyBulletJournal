@@ -92,10 +92,12 @@
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>
     <string name="section_daily_habits">Hábitos diarios</string>
-    <string name="habits_hint">Toca un hábito para renombrarlo. Al quitarlo se conserva lo que ya marcaste en días pasados.</string>
+    <string name="habits_hint">Toca un hábito para renombrarlo o cambiar cuántas veces al día. Al quitarlo se conserva lo que ya marcaste en días pasados.</string>
     <string name="new_habit">Nuevo hábito</string>
     <string name="add_habit">Añadir hábito</string>
-    <string name="rename_habit">Renombrar hábito</string>
+    <string name="edit_habit">Editar hábito</string>
+    <string name="times_per_day">Veces al día</string>
+    <string name="times_per_day_short">%1$d veces al día</string>
     <string name="remove_habit_title">Quitar “%1$s”</string>
     <string name="remove_habit_text">Dejará de aparecer en los días nuevos. Lo que ya marcaste se conserva.</string>
     <string name="remove">Quitar</string>

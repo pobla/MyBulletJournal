@@ -106,6 +106,28 @@ test("hábitos: marcar, y editor (añadir, renombrar, reordenar, quitar)", async
   await page.close();
 });
 
+test("hábitos de varias veces al día: 0/2 → 1/2 → 2/2 → 0/2", async () => {
+  const { page, errors } = await open();
+  await page.click("[data-act=editHabits]");
+  await page.selectOption('[data-htimes="4"]', "2");
+  await page.click("#habits-close");
+  const chip = '[data-habit="4"]';
+  await page.waitForFunction((s) => document.querySelector(s).textContent.includes("0/2"), chip);
+  await page.click(chip);
+  await page.waitForFunction((s) => document.querySelector(s).classList.contains("part"), chip);
+  assert.equal((await page.textContent(chip)).trim(), "Ejercicio 1/2");
+  await page.click(chip);
+  await page.waitForFunction((s) => document.querySelector(s).classList.contains("on"), chip);
+  assert.equal((await page.textContent(chip)).trim(), "✓ Ejercicio 2/2");
+  await page.click(chip);
+  await page.waitForFunction((s) => !document.querySelector(s).className.match(/on|part/), chip);
+  assert.equal((await page.textContent(chip)).trim(), "Ejercicio 0/2");
+  // Los hábitos de una vez siguen igual: un toque marca y otro desmarca.
+  assert.equal((await page.textContent('[data-habit="1"]')).trim(), "✓ Creatina");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test("tiempo y ánimo: elegir y quitar", async () => {
   const { page, errors } = await open();
   await page.click("[data-weather=rain]");

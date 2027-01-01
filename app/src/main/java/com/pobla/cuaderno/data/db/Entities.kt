@@ -36,6 +36,8 @@ data class HabitEntity(
     val archived: Boolean = false,
     /** Para la sincronización con la nube (v2). */
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
+    /** Cuántas veces hay que hacerlo al día (v7), p. ej. 2 para un antibiótico. */
+    @ColumnInfo(defaultValue = "1") val timesPerDay: Int = 1,
 )
 
 @Entity(
@@ -54,8 +56,11 @@ data class HabitEntity(
 data class HabitCheckEntity(
     val epochDay: Long,
     val habitId: Long,
+    /** Hecho del todo: [count] >= veces al día del hábito. */
     val done: Boolean,
     val updatedAt: Long,
+    /** Veces hechas ese día (v7). */
+    @ColumnInfo(defaultValue = "0") val count: Int = if (done) 1 else 0,
 )
 
 @Entity(
